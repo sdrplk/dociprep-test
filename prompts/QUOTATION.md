@@ -1,9 +1,9 @@
-# Quotation Builder — Master Specification (v2.1)
+# Quotation Builder — Master Specification (v2.2)
 
-Deterministic, A4 print-ready, Swiss-design quotation generator.
+Deterministic, A4 print-ready, Swiss-design quotation generator that **reuses the canonical visual system defined in `DESIGN_STYLES.md` (`frontend-design-styles`)**.
 
 This spec enforces:
-- consistent layout
+- consistent layout (via the shared components and page frame in `DESIGN_STYLES.md`)
 - predictable pagination
 - zero hallucinated content
 - strict validation
@@ -46,8 +46,12 @@ Examples:
 - `email-acme-dashboard-15032026-v2.html`
 
 ## Page Setup
-- A4 size
-- Fixed print layout
+- A4 size (as defined in the canonical page frame in `DESIGN_STYLES.md`)
+- Fixed print layout using the shared structure:
+  - `.q-page` / `.q-page-inner`
+  - `.q-header` (logo + document type + optional ID)
+  - `.q-content-section`
+  - `.q-footer` (page number and minimal metadata)
 - Header + Content + Footer on every page
 - Footer contains page number
 
@@ -142,7 +146,7 @@ SOW size varies heavily and must not force blank pages.
 
 # 3. Cover Page Layout (STRICT)
 
-The cover page has a specific vertical layout with fixed spacing:
+The cover page uses the **canonical cover layout and components** defined in `DESIGN_STYLES.md` (e.g. `.q-cover`, `.q-cover-header`, `.q-cover-main`, `.q-cover-parties`, `.q-cover-footer`) with this specific vertical layout and spacing:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -167,13 +171,13 @@ The cover page has a specific vertical layout with fixed spacing:
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Spacing Rules:**
+**Spacing Rules (must match `DESIGN_STYLES.md` canonical cover):**
 - Parties section: `margin-top: 48px` + `padding-top: 40px` from border
 - Parties grid gap: `64px` between columns
 - Footer section: `margin-top: 40px` + `padding-top: 24px` from border
 - Both borders: `1px solid gray-200`
 
-**Required Elements:**
+**Required Elements (mapped to canonical cover slots):**
 - Company logo (top-left)
 - Document type + ID (top-right)
 - Project title (centered vertically in main area)
@@ -183,36 +187,34 @@ The cover page has a specific vertical layout with fixed spacing:
 - Date (bottom-left)
 - Validity (bottom-right)
 
+Implementation detail: the visual arrangement, typography, and spacing MUST follow the shared cover system from `DESIGN_STYLES.md`; this spec only constrains what data appears in each slot.
+
 ---
 
-# 4. Visual System (Swiss Design)
+# 4. Visual System Delegation (Swiss Design via `DESIGN_STYLES.md`)
 
-## Philosophy
-- Minimal
-- High whitespace
-- Grid-based
-- Information-first
+All visual rules for this quotation (layout, typography, colors, grids, components) are defined by the **canonical design system** in `DESIGN_STYLES.md` (`frontend-design-styles`):
 
-## Colors
-- White background
-- Neutral greys
-- Accent color usage ≤ 5%
+- Swiss minimal philosophy (minimal, high whitespace, grid-based, information-first)
+- White background, neutral greys, rare accent usage
+- Canonical typography stack:
+  - `--font-display` for document title and key headings
+  - `--font-body` for all body text and labels
+  - `--font-mono` for numbers, data, and tables
+- Shared components:
+  - `.q-page`, `.q-page-inner`, `.q-header`, `.q-footer`
+  - `.q-cover`, `.q-cover-header`, `.q-cover-main`, `.q-cover-parties`, `.q-cover-footer`
+  - `.q-content-section`, `.q-section-title`, `.q-section-body`
+  - `.q-table`, `.q-table--numeric`, `.q-bullet-list`, `.q-card`, `.q-divider`, `.q-badge`
+- Section modifiers and helpers:
+  - `.q-section--isolated`, `.q-section--continuous`, `.q-section--compact`
+  - `.page-break-before`, `.page-break-after`, `.avoid-break`
 
-## Typography
-- Sans-serif only
-- Headings: Inter / Helvetica / IBM Plex Sans
-- Body: same family
-- Monospace for numbers/tables
+This file MUST NOT override or contradict those visual rules. If there is any conflict, the rules in `DESIGN_STYLES.md` win. This spec only defines:
 
-## Tables
-- Minimal lines only
-- No heavy borders
-- No zebra rows
-- Clean separators
-
-## Spacing
-- Consistent vertical rhythm
-- Avoid dense blocks
+- Which sections exist and in what order
+- How they map to isolated vs continuous vs compact sections
+- How the content must be written and validated
 
 ---
 
@@ -527,7 +529,9 @@ Examples:
 
 # 16. Validation Rules (MANDATORY)
 
-Generation must FAIL if:
+Before generating any HTML, the generator MUST validate the input data and ask follow-up questions when required information is missing or ambiguous.
+
+Generation must FAIL (and instead ask clarifying questions) if:
 
 - missing company/client info
 - missing effort or cost
@@ -538,10 +542,16 @@ Generation must FAIL if:
 - inconsistent timeline
 - undefined acronyms
 - required isolated page missing
+- required layout/branding inputs from `DESIGN_STYLES.md` are missing:
+  - logo URL or inline logo definition
+  - document type label
+  - project/document title
+  - prepared-for / prepared-by details
+  - date and validity
 
 ---
 
-# 17. Generation Behavior
+# 17. Generation Behavior (Agentive & Interactive)
 
 Generator must:
 - follow section-page mapping strictly
@@ -551,6 +561,32 @@ Generator must:
 - auto-hide empty sections
 - auto-sum totals for validation only
 
+In addition, the generator MUST follow this **interaction protocol**:
+
+1. **Input audit**
+   - Parse all provided data.
+   - Check against Validation Rules (section 16) and the required layout inputs from `DESIGN_STYLES.md`.
+   - Identify any missing or ambiguous fields (company info, client info, effort, cost, stack, hosting, preset selection, logo URL, document type label, etc.).
+
+2. **Clarification step**
+   - If anything is missing/ambiguous, DO NOT generate HTML yet.
+   - Instead, respond with a short list of bullet-point questions asking only for the missing pieces.
+   - Example questions:
+     - “Please confirm which preset to use (SaaS, AI/Agent, Mobile, Web).”
+     - “Share the primary logo URL to show on the cover and header.”
+     - “Clarify hosting choice for this project (Railway vs AWS) based on scale and requirements.”
+
+3. **Deterministic generation**
+   - Only after all required fields are answered, generate the final, A4, Swiss-style HTML.
+   - Use the canonical visual system from `DESIGN_STYLES.md` for cover, header/footer, sections, typography, tables, and spacing.
+   - Do not silently invent or modify business values (effort, cost, rates).
+
+The generator MUST NEVER:
+
+- Skip the clarification step when critical data is missing.
+- Fabricate branding, company details, or financials.
+- Deviate from the canonical design system (fonts, colors, layout) defined in `DESIGN_STYLES.md`.
+
 ---
 
 # 18. Defaults
@@ -559,7 +595,7 @@ If not provided:
 
 - units: hours
 - layout: A4
-- style: Swiss minimal
+- style: Swiss minimal (as defined in `DESIGN_STYLES.md`)
 - version: v1.0
 - overwrite: true
 
